@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lịch Gia Đình</title>
+  <meta name="description" content="Lịch âm, ngày tốt, tuổi hợp, vận hạn, sổ giỗ và văn khấn cho cả nhà.">
+  <meta name="theme-color" content="#9b1c1c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lịch Gia Đình">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1 class="brand"><span class="logo" aria-hidden="true">曆</span> Lịch Gia Đình</h1>
+      <button class="icon-btn" id="btn-settings" aria-label="Cài đặt">⚙︎ <span class="hide-sm">Cài đặt</span></button>
+    </header>
+    <nav class="tabs" id="tabs" aria-label="Chức năng">
+      <a href="#/homnay" data-tab="homnay"><span class="ti">☀</span><span>Hôm nay</span></a>
+      <a href="#/thang" data-tab="thang"><span class="ti">▦</span><span>Lịch tháng</span></a>
+      <a href="#/ngaytot" data-tab="ngaytot"><span class="ti">✓</span><span>Ngày tốt</span></a>
+      <a href="#/tuoi" data-tab="tuoi"><span class="ti">♥</span><span>Tuổi &amp; hạn</span></a>
+      <a href="#/gio" data-tab="gio"><span class="ti">✿</span><span>Sổ giỗ</span></a>
+      <a href="#/vankhan" data-tab="vankhan"><span class="ti">✎</span><span>Văn khấn</span></a>
+    </nav>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <dialog id="dlg"><div id="dlg-body"></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="js/lunar.js"></script>
+  <script src="js/vankhan.js"></script>
+  <script src="js/xlsx.js"></script>
+  <script src="js/doc.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
