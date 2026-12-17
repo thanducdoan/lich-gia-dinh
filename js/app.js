@@ -56,6 +56,7 @@
     const [tab, qs] = h.split('?');
     const p = Object.fromEntries(new URLSearchParams(qs || ''));
     document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
+    clearInterval(clockTimer); keyNav = null; document.body.classList.remove('widget-mode');
     (VIEWS[tab] || VIEWS.homnay)(p);
     view.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -70,57 +71,113 @@
     L.holidays(info).forEach((h) => out.push(`<span class="pill gold">${esc(h)}</span>`));
     return out.join(' ');
   }
+  let clockTimer = null, keyNav = null;
+  document.addEventListener('keydown', (e) => keyNav && keyNav(e));
+  /** Đồng hồ thời gian thực: cập nhật mỗi giây, đổi giờ âm, tự sang ngày mới */
+  function startClock(info) {
+    const day0 = iso(...todayArr());
+    const tick = () => {
+      const t = new Date(), hi = L.gioIndexNow(t.getHours());
+      const c = $('#clock'); if (!c) { clearInterval(clockTimer); return; }
+      c.textContent = `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
+      const g = info.gio[hi], x = info.gioXuatHanh ? info.gioXuatHanh[hi] : null;
+      const gn = $('#gio-now'); if (gn) gn.innerHTML = `Giờ <b>${g.chi}</b>`;
+      const nl = $('#now-line');
+      if (nl) nl.innerHTML = `Bây giờ là giờ <b>${g.chi}</b> (${g.range}): ${g.good ? '<span class="ok">giờ hoàng đạo</span>' : '<span class="no">giờ hắc đạo</span>'}${x ? ` · xuất hành <b>${x.n}</b> (${x.g ? 'tốt' : 'xấu'})` : ''}.`;
+      document.querySelectorAll('.hour[data-h]').forEach((el) => el.classList.toggle('now', +el.dataset.h === hi));
+      if (iso(...todayArr()) !== day0) { clearInterval(clockTimer); route(); checkReminders(false); }
+    };
+    clearInterval(clockTimer); tick(); clockTimer = setInterval(tick, 1000);
+  }
+  /** Hướng dẫn ghim lịch ra màn hình theo từng loại máy */
+  function pinCard() {
+    const andr = !!window.AndroidBridge, win = location.port === '47815';
+    const steps = andr
+      ? '<li>Ra màn hình chính, chạm giữ chỗ trống → <b>Tiện ích (Widgets)</b>.</li><li>Tìm <b>Lịch Gia Đình</b>, kéo tờ lịch ra màn hình. Lịch tự đổi ngày lúc 0 giờ, đồng hồ chạy theo giờ máy.</li>'
+      : win
+        ? '<li>Bấm <b>Mở lịch để bàn</b>: một tờ lịch nhỏ hiện ở góc màn hình, luôn chạy giờ thật, tự sang ngày mới.</li><li>Chuột phải vào tờ lịch để chọn <b>Luôn nằm trên cùng</b> hoặc <b>Tự mở khi bật máy</b>.</li>'
+        : '<li><b>Máy tính</b>: cài app Windows (nút ở dưới) rồi bật "Lịch để bàn"; hoặc bấm <b>Mở lịch mini</b> và ghim cửa sổ.</li><li><b>Android</b>: cài app Android, chạm giữ màn hình chính → Tiện ích → kéo <b>Lịch Gia Đình</b> ra.</li><li><b>iPhone</b>: Safari → Chia sẻ → <b>Thêm vào MH chính</b> (iPhone chưa cho web đặt tiện ích).</li>';
+    return `<section class="card no-print"><h2>📌 Ghim lịch ra màn hình</h2><ol>${steps}</ol>
+      <div class="row">${win ? '<a class="btn" href="/__widget">Mở lịch để bàn</a>' : ''}<a class="btn ${win ? 'plain' : ''}" href="#/widget" target="_blank" rel="noopener">Mở lịch mini</a></div></section>`;
+  }
+  /** Lịch mini (dùng cho cửa sổ nhỏ / ghim màn hình) */
+  function viewWidget() {
+    document.body.classList.add('widget-mode');
+    const t = todayArr(), info = L.vanNien(...t);
+    view.innerHTML = `<div class="mini" title="Lịch Gia Đình – bấm để mở lịch đầy đủ">
+      <div class="mini-head"><span>Th ${t[1]}/${t[2]}</span><span id="clock"></span></div>
+      <div class="mini-day ${info.solar.weekday === 0 ? 'sun' : ''}">${t[0]}</div>
+      <div class="mini-wd">${THU[info.solar.weekday]}</div>
+      <div class="mini-am"><b>${info.lunar.day}/${info.lunar.month}${info.lunar.leap ? 'n' : ''}</b> âm lịch · ${info.canChiDay}</div>
+      <div class="mini-gio" id="now-line"></div>
+      <div class="mini-foot">${info.hoangDao ? '✓ Hoàng đạo' : 'Hắc đạo'} · ${info.truc}${L.holidays(info).length ? ' · ' + esc(L.holidays(info)[0]) : ''}</div>
+    </div>`;
+    $('.mini').onclick = () => { location.hash = '#/homnay'; };
+    startClock({ ...info, gioXuatHanh: null });
+  }
   function viewHomNay(p) {
     const [d, m, y] = parseIso(p.d) || todayArr();
-    const info = L.dayInfo(d, m, y);
+    const info = L.vanNien(d, m, y);
     const isToday = iso(d, m, y) === iso(...todayArr());
     const now = new Date(), hourIdx = L.gioIndexNow(now.getHours());
     const prev = iso(...addDays([d, m, y], -1)), next = iso(...addDays([d, m, y], 1));
     const gios = gioOnDate(d, m, y);
-    const goodHours = info.gio.filter((h) => h.good);
-    let nowLine = '';
-    if (isToday) {
-      const cur = info.gio[hourIdx];
-      nowLine = `<p>Bây giờ là giờ <b>${cur.chi}</b> (${cur.range}): ${cur.good ? '<span class="ok">giờ tốt</span>' : '<span class="no">giờ không tốt</span>'}.</p>`;
-    }
-    const tuoiXung = L.CHI[(info.dayChi + 6) % 12];
+    const hello = S.ten ? `<div class="hello">Chào ${esc(S.ten.split(' ').pop())}, chúc một ngày an lành!</div>` : '';
     view.innerHTML = `
       <div class="nav-day no-print">
-        <a class="btn plain" href="#/homnay?d=${prev}">‹ Hôm trước</a>
-        ${isToday ? '' : `<a class="btn ghost" href="#/homnay">Hôm nay</a>`}
-        <a class="btn plain" href="#/homnay?d=${next}">Hôm sau ›</a>
+        <a class="btn plain" href="#/homnay?d=${prev}" aria-label="Ngày trước">‹ Hôm trước</a>
+        ${isToday ? '' : `<a class="btn ghost" href="#/homnay">Về hôm nay</a>`}
+        <a class="btn plain" href="#/homnay?d=${next}" aria-label="Ngày sau">Hôm sau ›</a>
       </div>
       <div class="grid2">
-        <section class="card today">
-          <div class="wd">${THU[info.solar.weekday]}, tháng ${m} năm ${y}</div>
-          <div class="big">${d}</div>
-          <div class="lunar-big">Âm lịch: ${lunarText(info.lunar)}</div>
-          <div class="muted">Ngày ${info.canChiDay} · tháng ${info.canChiMonth} · năm ${info.canChiYear}</div>
+        <section class="card to-lich" id="to-lich">
+          <div class="tl-head"><span>THÁNG ${m} · ${y}</span><span class="tl-clock" id="clock">${isToday ? '' : THU[info.solar.weekday]}</span></div>
+          ${hello}
+          <div class="tl-day ${info.solar.weekday === 0 ? 'sun' : ''}">${d}</div>
+          <div class="tl-wd">${THU[info.solar.weekday]}</div>
+          ${L.holidays(info).map((h) => `<div class="tl-le">${esc(h)}</div>`).join('')}
+          <div class="tl-am">
+            <div><small>THÁNG ${L.THANG_AM[info.lunar.month].toUpperCase()}${info.lunar.leap ? ' NHUẬN' : ''} (${info.lunar.monthLength === 30 ? 'Đủ' : 'Thiếu'})</small><b>${info.lunar.day}</b><small>NĂM ${info.canChiYear.toUpperCase()}</small></div>
+            <div class="tl-cc">
+              <span>Ngày <b>${info.canChiDay}</b></span><span>Tháng <b>${info.canChiMonth}</b></span>
+              <span>Tiết <b>${info.tietKhi}</b></span><span id="gio-now">${isToday ? '' : ''}</span>
+            </div>
+          </div>
           <p>${dayBadges(info)}</p>
           ${gios.map((g) => `<p class="pill gold">✿ Giỗ ${esc(g.quanHe)} ${esc(g.ten)} · <a href="#/vankhan?bai=gio&id=${g.id}&d=${iso(d, m, y)}">Văn khấn</a></p>`).join('')}
+          <blockquote class="tl-cadao">${esc(info.caDao).replace(/\n/g, '<br>')}</blockquote>
           <label class="f no-print" style="max-width:260px;margin:10px auto 0">Xem ngày khác
             <input type="date" id="pick" value="${iso(d, m, y)}"></label>
+          <p class="small muted no-print">Vuốt trái/phải (hoặc phím ← →) để lật ngày</p>
         </section>
         <section class="card">
-          <h2>Thông tin ngày</h2>
+          <h2>Xem ngày ${d}/${m}</h2>
           <dl class="kv">
             <dt>Âm lịch</dt><dd>${lunarLong(info.lunar)} năm ${info.canChiYear}</dd>
             <dt>Ngày</dt><dd>${info.canChiDay} – ${info.hoangDao ? 'Hoàng đạo' : 'Hắc đạo'} (${info.than})</dd>
+            <dt>Ngũ hành</dt><dd>${info.napAm}</dd>
             <dt>Trực</dt><dd>${info.truc}</dd>
-            <dt>Tiết khí</dt><dd>${info.tietKhi}${info.tietKhiStart ? ' (bắt đầu hôm nay)' : ''}</dd>
-            <dt>Tuổi xung</dt><dd>Tuổi ${tuoiXung} nên cẩn thận việc lớn</dd>
+            <dt class="ok">Nên làm</dt><dd>${info.nen}</dd>
+            <dt class="no">Nên tránh</dt><dd>${info.kieng}</dd>
+            <dt>Tuổi xung</dt><dd>Tuổi ${info.tuoiXung} nên cẩn thận việc lớn</dd>
             <dt>Ngày kỵ</dt><dd>${info.badDays.length ? info.badDays.join(', ') : 'Không phạm ngày kỵ phổ biến'}</dd>
+            <dt>Xuất hành</dt><dd>Hỷ thần: ${info.huong.hyThan} · Tài thần: ${info.huong.taiThan}</dd>
           </dl>
-          ${nowLine}
-          <p class="small muted">Giờ tốt: ${goodHours.map((h) => `${h.chi} (${h.range})`).join(', ')}</p>
+          <p id="now-line"></p>
         </section>
       </div>
       <section class="card">
-        <h2>Giờ trong ngày</h2>
-        <div class="hours">${info.gio.map((h) => `<div class="hour ${h.good ? 'good' : ''} ${isToday && h.idx === hourIdx ? 'now' : ''}">
+        <h2>Giờ hoàng đạo</h2>
+        <div class="hours">${info.gio.map((h) => `<div class="hour ${h.good ? 'good' : ''} ${isToday && h.idx === hourIdx ? 'now' : ''}" data-h="${h.idx}">
           <b>Giờ ${h.chi}</b><small>${h.range}</small><div class="small">${h.good ? '✓ ' : ''}${h.than}</div></div>`).join('')}</div>
-        <p class="small muted">Ô xanh là giờ hoàng đạo (giờ tốt). Ô viền vàng là giờ hiện tại.</p>
+        <p class="small muted">Ô xanh là giờ hoàng đạo (giờ tốt). Ô viền vàng là giờ hiện tại, tự chuyển theo đồng hồ.</p>
       </section>
+      <section class="card">
+        <h2>Giờ xuất hành (Lý Thuần Phong)</h2>
+        <div class="hours">${info.gioXuatHanh.map((h, i) => `<div class="hour ${h.g ? 'good' : ''} ${isToday && i === hourIdx ? 'now' : ''}" data-h="${i}" title="${esc(h.d)}">
+          <b>${h.n}</b><small>Giờ ${h.chi} · ${h.range}</small><div class="small">${esc(h.d)}</div></div>`).join('')}</div>
+      </section>
+      ${pinCard()}
       ${(window.AndroidBridge || location.port === '47815') ? '' : `<section class="card no-print">
         <h2>📲 Cài app lên máy</h2>
         <div class="row">
@@ -151,6 +208,15 @@
         </div>
       </section>`;
     $('#pick').addEventListener('change', (e) => { if (e.target.value) location.hash = '#/homnay?d=' + e.target.value; });
+    if (isToday) startClock(info);
+    // Lật ngày: vuốt trên điện thoại, phím mũi tên trên máy tính
+    let x0 = null;
+    $('#to-lich').addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    $('#to-lich').addEventListener('touchend', (e) => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 60) location.hash = '#/homnay?d=' + (dx < 0 ? next : prev);
+    });
+    keyNav = (e) => { if (e.target.closest('input,select,textarea')) return; if (e.key === 'ArrowLeft') location.hash = '#/homnay?d=' + prev; if (e.key === 'ArrowRight') location.hash = '#/homnay?d=' + next; };
     $('#cv-s-go').onclick = () => {
       const a = parseIso($('#cv-s').value); if (!a) return;
       const i = L.dayInfo(...a);
@@ -780,7 +846,7 @@
     });
   }
 
-  const VIEWS = { homnay: viewHomNay, thang: viewThang, ngaytot: viewNgayTot, tuoi: viewTuoi, gio: viewGio, vankhan: viewVanKhan };
+  const VIEWS = { widget: viewWidget, homnay: viewHomNay, thang: viewThang, ngaytot: viewNgayTot, tuoi: viewTuoi, gio: viewGio, vankhan: viewVanKhan };
   route();
   handleShare();
   syncNative();

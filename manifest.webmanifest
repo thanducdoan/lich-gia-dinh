@@ -1,7 +1,7 @@
 {
   "name": "Lịch Gia Đình – lịch âm, ngày tốt, sổ giỗ",
   "short_name": "Lịch Gia Đình",
-  "description": "Lịch âm, ngày tốt, tuổi hợp, vận hạn, sổ giỗ và văn khấn cho cả nhà.",
+  "description": "Lịch vạn niên, lịch âm, ngày tốt, sổ giỗ và văn khấn cho cả nhà. Tạo bởi Đức Đoàn.",
   "lang": "vi",
   "start_url": "./#/homnay",
   "scope": "./",

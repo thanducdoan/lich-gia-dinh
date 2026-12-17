@@ -292,8 +292,75 @@
     return out;
   }
 
+  // ===== Lịch vạn niên =====
+  /** Ngũ hành nạp âm của ngày (theo can chi ngày) */
+  function napAmDay(jd) {
+    const i = ((6 * dayCan(jd) - 5 * dayChi(jd)) % 60 + 60) % 60; // vị trí trong vòng Lục thập hoa giáp
+    return NAP_AM[INT(i / 2)];
+  }
+  // Hướng xuất hành theo can ngày
+  const HY_THAN = ['Đông Bắc', 'Tây Bắc', 'Tây Nam', 'Chính Nam', 'Đông Nam', 'Đông Bắc', 'Tây Bắc', 'Tây Nam', 'Chính Nam', 'Đông Nam'];
+  const TAI_THAN = ['Đông Nam', 'Đông Nam', 'Chính Đông', 'Chính Đông', 'Chính Bắc', 'Chính Nam', 'Tây Nam', 'Tây Nam', 'Chính Tây', 'Tây Bắc'];
+  function huongXuatHanh(jd) { const c = dayCan(jd); return { hyThan: HY_THAN[c], taiThan: TAI_THAN[c] }; }
+  // Giờ xuất hành theo Lý Thuần Phong (Lục diệu: tháng, ngày, giờ âm lịch)
+  const LUC_DIEU = [
+    { n: 'Đại An', g: 1, d: 'Mọi việc yên ổn, cầu tài thuận lợi, đi đường bình an.' },
+    { n: 'Lưu Niên', g: 0, d: 'Việc khó thành, mưu sự chậm trễ, nên kiên nhẫn.' },
+    { n: 'Tốc Hỷ', g: 1, d: 'Có tin vui, đi sớm gặp may, cầu tài được.' },
+    { n: 'Xích Khẩu', g: 0, d: 'Dễ cãi vã, thị phi; nên giữ lời ăn tiếng nói.' },
+    { n: 'Tiểu Cát', g: 1, d: 'Gặp may, có quý nhân giúp đỡ, mọi việc hòa hợp.' },
+    { n: 'Tuyệt Lộ', g: 0, d: 'Dễ mất mát, gặp trở ngại; nên tránh đi xa.' },
+  ];
+  function gioXuatHanh(lunarDay, lunarMonth) {
+    return CHI.map((c, h) => ({ chi: c, range: GIO_RANGE[h], ...LUC_DIEU[(lunarMonth - 1 + lunarDay - 1 + h) % 6] }));
+  }
+  // Việc nên làm / nên tránh theo 12 trực
+  const NEN_KIENG = {
+    'Kiến': ['Xuất hành, nhậm chức, cầu tài, gặp gỡ', 'Động thổ, đào giếng, an táng'],
+    'Trừ': ['Chữa bệnh, cúng giải hạn, dọn dẹp nhà cửa', 'Cưới hỏi, khai trương, đi xa'],
+    'Mãn': ['Cầu tài, cúng tế, xuất hành, mở kho', 'Nhậm chức, kiện tụng, an táng'],
+    'Bình': ['Sửa sang nhà cửa, đào mương, giao dịch nhỏ', 'Khởi sự việc lớn'],
+    'Định': ['Cưới hỏi, nhập trạch, ký kết, mua bán', 'Kiện tụng, đi xa, chữa bệnh'],
+    'Chấp': ['Xây dựng, trồng trọt, tuyển người', 'Xuất hành, mở kho, chuyển nhà'],
+    'Phá': ['Dỡ nhà cũ, phá bỏ đồ hỏng, chữa bệnh', 'Hầu hết việc lớn: cưới hỏi, khai trương, ký kết'],
+    'Nguy': ['Cúng lễ, tu sửa nhỏ', 'Đi thuyền, leo cao, việc lớn'],
+    'Thành': ['Khai trương, cưới hỏi, nhập học, nhập trạch, ký kết', 'Kiện tụng, tranh chấp'],
+    'Thu': ['Thu nợ, nhập kho, mua sắm, gặt hái', 'An táng, khai trương, xuất hành'],
+    'Khai': ['Khai trương, động thổ, cưới hỏi, xuất hành, nhậm chức', 'An táng, chôn cất'],
+    'Bế': ['Đắp đê, lấp hố, xây tường, an táng', 'Khai trương, xuất hành, chữa mắt'],
+  };
+  const CA_DAO = [
+    'Uống nước nhớ nguồn.', 'Công cha như núi Thái Sơn,\nNghĩa mẹ như nước trong nguồn chảy ra.',
+    'Một cây làm chẳng nên non,\nBa cây chụm lại nên hòn núi cao.', 'Lá lành đùm lá rách.', 'Ăn quả nhớ kẻ trồng cây.',
+    'Có công mài sắt, có ngày nên kim.', 'Anh em như thể tay chân.', 'Thương người như thể thương thân.',
+    'Tốt gỗ hơn tốt nước sơn.', 'Một điều nhịn chín điều lành.', 'Gần mực thì đen, gần đèn thì rạng.',
+    'Chim có tổ, người có tông.', 'Cây có cội, nước có nguồn.', 'Lời nói chẳng mất tiền mua,\nLựa lời mà nói cho vừa lòng nhau.',
+    'Nhiễu điều phủ lấy giá gương,\nNgười trong một nước phải thương nhau cùng.', 'Bầu ơi thương lấy bí cùng,\nTuy rằng khác giống nhưng chung một giàn.',
+    'Đói cho sạch, rách cho thơm.', 'Học ăn, học nói, học gói, học mở.', 'Ăn có nhai, nói có nghĩ.', 'Giấy rách phải giữ lấy lề.',
+    'Muốn sang thì bắc cầu kiều,\nMuốn con hay chữ thì yêu lấy thầy.', 'Không thầy đố mày làm nên.', 'Tiên học lễ, hậu học văn.',
+    'Con có cha như nhà có nóc.', 'Ở hiền gặp lành.', 'Kiến tha lâu cũng đầy tổ.', 'Tấc đất tấc vàng.', 'Người ta là hoa đất.',
+    'Một giọt máu đào hơn ao nước lã.', 'Của cho không bằng cách cho.', 'Đi một ngày đàng, học một sàng khôn.',
+    'Có chí thì nên.', 'Cẩn tắc vô áy náy.', 'Sống tết, chết giỗ.', 'Chuồn chuồn bay thấp thì mưa,\nBay cao thì nắng, bay vừa thì râm.',
+    'Trăng quầng thì hạn, trăng tán thì mưa.', 'Tháng Giêng là tháng ăn chơi.', 'Năng nhặt chặt bị.', 'Chị ngã em nâng.',
+    'Đoàn kết thì sống, chia rẽ thì chết.', 'Thuận vợ thuận chồng, tát biển Đông cũng cạn.', 'Mẹ già như chuối chín cây.',
+  ];
+  /** Toàn bộ thông tin "tờ lịch vạn niên" của một ngày */
+  function vanNien(d, m, y) {
+    const info = dayInfo(d, m, y), jd = info.lunar.jd;
+    const nk = NEN_KIENG[info.truc] || ['', ''];
+    return {
+      ...info,
+      napAm: napAmDay(jd), huong: huongXuatHanh(jd),
+      gioXuatHanh: gioXuatHanh(info.lunar.day, info.lunar.month),
+      nen: nk[0], kieng: nk[1],
+      caDao: CA_DAO[((jd % CA_DAO.length) + CA_DAO.length) % CA_DAO.length],
+      tuoiXung: CHI[(info.dayChi + 6) % 12],
+    };
+  }
+
   global.Lunar = {
     TZ, CAN, CHI, CON_GIAP, THANG_AM, TRUC, GIO_RANGE, SAO,
+    napAmDay, huongXuatHanh, gioXuatHanh, vanNien,
     jdFromDate, jdToDate, solar2lunar, lunar2solar, lunar2solarSafe, leapMonthOfYear,
     canChiYear, canChiDay, canChiMonth, chiOfYear, canOfYear, dayChi, dayCan,
     dayInfo, gioTrongNgay, gioIndexNow, holidays, tietKhi,

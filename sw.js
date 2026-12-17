@@ -1,6 +1,6 @@
 /* Service worker: chạy không cần mạng + nhắc giỗ chạy nền (nếu trình duyệt hỗ trợ) */
 importScripts('js/lunar.js');
-const VERSION = 'lgd-v5';
+const VERSION = 'lgd-v6';
 const FILES = ['./', 'index.html', 'styles.css', 'js/lunar.js', 'js/vankhan.js', 'js/xlsx.js', 'js/doc.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
