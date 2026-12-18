@@ -17,7 +17,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <h1 class="brand"><span class="logo" aria-hidden="true">曆</span> Lịch Gia Đình</h1>
+      <h1 class="brand"><span class="logo" aria-hidden="true">曆</span> Lịch Gia Đình <span class="ver" id="app-ver" title="Phiên bản"></span></h1>
       <button class="icon-btn" id="btn-settings" aria-label="Cài đặt">⚙︎ <span class="hide-sm">Cài đặt</span></button>
     </header>
     <nav class="tabs" id="tabs" aria-label="Chức năng">
@@ -29,10 +29,11 @@
       <a href="#/vankhan" data-tab="vankhan"><span class="ti">✎</span><span>Văn khấn</span></a>
     </nav>
     <main id="view" tabindex="-1"></main>
-    <footer class="credit no-print">Lịch Gia Đình · Tạo bởi <b>Đức Đoàn</b></footer>
+    <footer class="credit no-print">Lịch Gia Đình <span id="app-ver2"></span> · Tạo bởi <b>Đức Đoàn</b></footer>
   </div>
   <dialog id="dlg"><div id="dlg-body"></div></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
+  <script src="js/version.js"></script>
   <script src="js/lunar.js"></script>
   <script src="js/vankhan.js"></script>
   <script src="js/xlsx.js"></script>

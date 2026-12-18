@@ -33,6 +33,10 @@
     const AB = window.AndroidBridge; if (AB && AB.setWidgetTheme) try { AB.setWidgetTheme(S.wTheme || 'do'); } catch { /* bản cũ */ }
   }
   applySettings();
+  // Số phiên bản luôn hiện trên thanh trên cùng và cuối trang
+  const VER = 'v' + (window.APP_VERSION || '');
+  document.querySelectorAll('#app-ver, #app-ver2').forEach((e) => (e.textContent = VER));
+  document.title = 'Lịch Gia Đình ' + VER;
 
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); }
   const dlg = $('#dlg');
@@ -721,7 +725,8 @@
           <div class="fields" style="margin-top:8px">
             <label class="f">Giọng đọc<select id="tts-voice"><option value="">Đang tìm giọng…</option></select></label>
             <label class="f">Nhịp đọc theo vùng<select id="tts-vung"><option value="bac">Miền Bắc – trang nghiêm</option><option value="trung">Miền Trung – chậm rãi</option><option value="nam">Miền Nam – nhẹ nhàng</option></select></label>
-            <label class="f">Tốc độ<select id="tts-toc"><option value="cham">Chậm</option><option value="vua">Vừa</option><option value="nhanh">Nhanh</option></select></label>
+            <label class="f">Tốc độ đọc<select id="tts-toc">${[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((x) => `<option value="${x}">${String(x).replace('.', ',')}×${x === 1 ? ' – bình thường' : x < 1 ? ' – chậm' : ''}</option>`).join('')}</select></label>
+            <label class="f">Sắc thái giọng<select id="tts-sac"><option value="tram">Trầm ấm</option><option value="am">Ấm áp</option><option value="thuong">Bình thường</option><option value="sang">Trong sáng</option><option value="cao">Cao, thanh</option></select></label>
           </div>
           <p class="small muted" id="tts-note"></p>
         </div>
@@ -758,19 +763,22 @@
       if (i < 0) return;
       document.querySelectorAll(`.ln[data-i="${i}"]`).forEach((e) => { e.classList.add('speaking'); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
     };
-    const ttsOpts = () => ({ vung: $('#tts-vung').value, tocDo: $('#tts-toc').value, voice: $('#tts-voice').value, onLine, onEnd: () => setUi('idle') });
+    let curLine = 0;
+    const ttsOpts = (fromLine) => ({ vung: $('#tts-vung').value, tocDo: $('#tts-toc').value, sacThai: $('#tts-sac').value, voice: $('#tts-voice').value, fromLine, onLine: (i) => { if (i >= 0) curLine = i; onLine(i); }, onEnd: () => setUi('idle') });
     const toggle = () => {
       const st = DK.status();
       if (st === 'speaking') { DK.pause(); setUi('paused'); }
       else if (st === 'paused') { DK.resume(); setUi('speaking'); }
-      else { DK.speak($('#vk-text').textContent.split('\n'), ttsOpts()); setUi('speaking'); }
+      else { curLine = 0; DK.speak($('#vk-text').textContent.split('\n'), ttsOpts(0)); setUi('speaking'); }
     };
     if (!DK || !DK.supported()) {
       $('#tts').innerHTML = '<p class="small muted">Thiết bị này chưa hỗ trợ đọc bằng giọng nói.</p>';
     } else {
       const tts = S.tts || {};
       $('#tts-vung').value = tts.vung || S.vung || 'bac';
-      $('#tts-toc').value = tts.toc || 'vua';
+      $('#tts-toc').value = String({ cham: 0.75, vua: 1, nhanh: 1.25 }[tts.toc] || tts.toc || 1);
+      if (!$('#tts-toc').value) $('#tts-toc').value = '1';
+      $('#tts-sac').value = tts.sac || 'thuong';
       DK.voices().then((list) => {
         const sel = $('#tts-voice'); if (!sel) return;
         if (!list.length) {
@@ -785,8 +793,13 @@
         sel.value = list.some((x) => x.id === tts.voice) ? tts.voice : DK.defaultVoice(list, tts.gioi);
         $('#tts-note').textContent = 'Lời khấn được đọc theo nhịp khấn: câu "Nam mô A Di Đà Phật" đọc đủ 3 lần, câu xưng niệm đọc chậm, nghỉ giữa các đoạn. Dòng đang đọc được tô màu.';
       });
-      const save = () => { S.tts = { vung: $('#tts-vung').value, toc: $('#tts-toc').value, voice: $('#tts-voice').value }; localStorage.setItem('lgd.settings', JSON.stringify(S)); };
-      ['#tts-vung', '#tts-toc', '#tts-voice'].forEach((s) => $(s).addEventListener('change', () => { save(); if (DK.status() !== 'idle') { DK.stop(); setUi('idle'); } }));
+      const save = () => { S.tts = { vung: $('#tts-vung').value, toc: $('#tts-toc').value, sac: $('#tts-sac').value, voice: $('#tts-voice').value }; localStorage.setItem('lgd.settings', JSON.stringify(S)); };
+      // Đổi tốc độ / giọng khi đang đọc: đọc tiếp ngay từ dòng hiện tại với cài đặt mới
+      ['#tts-vung', '#tts-toc', '#tts-sac', '#tts-voice'].forEach((s) => $(s).addEventListener('change', () => {
+        save();
+        if (DK.status() === 'speaking') { DK.speak($('#vk-text').textContent.split('\n'), ttsOpts(curLine)); setUi('speaking'); }
+        else if (DK.status() === 'paused') { DK.stop(); setUi('idle'); }
+      }));
       $('#tts-play').onclick = toggle;
       $('#tts-stop').onclick = () => { DK.stop(); setUi('idle'); };
       window.addEventListener('hashchange', () => { if (DK.status() !== 'idle') DK.stop(); }, { once: true });

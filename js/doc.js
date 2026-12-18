@@ -13,16 +13,34 @@
     trung: { rate: 0.78, pitch: 0.92, pause: 800 },
     nam: { rate: 0.9, pitch: 1.0, pause: 600 },
   };
-  const TOC_DO = { cham: 0.85, vua: 1, nhanh: 1.15 };
+  // Tốc độ: hệ số nhân với nhịp vùng miền (1 = bình thường). Giữ tên cũ để đọc cài đặt đã lưu.
+  const TOC_DO = { cham: 0.75, vua: 1, nhanh: 1.25 };
+  const tocDo = (v) => (TOC_DO[v] || (+v > 0 ? +v : 1));
+  // Sắc thái giọng: đổi cao độ để có thêm giọng trầm ấm, trong sáng…
+  const SAC_THAI = { tram: 0.8, am: 0.9, thuong: 1, sang: 1.12, cao: 1.25 };
 
+  /** Tên dễ hiểu cho giọng: HoaiMy → "Hoài My (nữ)", vi-vn-x-vic-network → "Giọng Google 1" */
+  const GG = {};
+  function tenGiong(n) {
+    if (/hoaimy/i.test(n)) return n.replace(/hoaimy/i, 'Hoài My') + ' – giọng nữ';
+    if (/namminh/i.test(n)) return n.replace(/namminh/i, 'Nam Minh') + ' – giọng nam';
+    if (/^an$/i.test(n.trim())) return 'An – giọng nữ';
+    const m = /vi-vn-x-(\w+)-(local|network)/i.exec(n) || /vi-vn-language/i.exec(n);
+    if (m) {
+      const code = m[1] || 'mặc định';
+      if (!GG[code]) GG[code] = Object.keys(GG).length + 1;
+      return `Giọng Google ${GG[code]}${m[2] === 'network' ? ' (chất lượng cao, cần mạng)' : ''}`;
+    }
+    return n;
+  }
   /** Danh sách giọng tiếng Việt: [{id, name, local}] */
   function voices() {
     if (NATIVE) {
-      try { return Promise.resolve(JSON.parse(NATIVE.ttsVoices() || '[]')); } catch { return Promise.resolve([]); }
+      try { return Promise.resolve(JSON.parse(NATIVE.ttsVoices() || '[]').map((v) => ({ ...v, name: tenGiong(v.name || v.id) }))); } catch { return Promise.resolve([]); }
     }
     if (!web) return Promise.resolve([]);
     const pick = () => web.getVoices().filter((v) => /^vi/i.test(v.lang))
-      .map((v) => ({ id: v.voiceURI, name: v.name.replace(/^Microsoft\s+/, '').replace(/\s*-\s*Vietnamese.*$/, '').replace(/\s*\(Vietnam\)/, ''), local: v.localService }));
+      .map((v) => ({ id: v.voiceURI, name: tenGiong(v.name.replace(/^Microsoft\s+/, '').replace(/\s*-\s*Vietnamese.*$/, '').replace(/\s*\(Vietnam\)/, '')), local: v.localService }));
     const now = pick();
     if (now.length || web.getVoices().length) return Promise.resolve(now);
     return new Promise((res) => {
@@ -60,7 +78,7 @@
   let state = null; // { segs, idx, opts, paused, token }
   function speakSeg(s, o, done) {
     if (!s.text) { setTimeout(done, o.pause * (s.pause || 1)); return; }
-    const rate = Math.max(0.4, Math.min(2, o.rate * (s.slow ? 0.85 : 1)));
+    const rate = Math.max(0.3, Math.min(3, o.rate * (s.slow ? 0.85 : 1)));
     if (NATIVE) {
       const id = 'u' + Date.now() + Math.random().toString(36).slice(2, 6);
       pending[id] = () => setTimeout(done, o.pause * s.pause);
@@ -87,11 +105,12 @@
     speakSeg(s, state.opts, () => { if (state && state.token === token && !state.paused) { state.idx++; next(token); } });
   }
 
-  /** Bắt đầu đọc. opts: {vung, tocDo, voice, onLine(i), onEnd(), fromLine} */
+  /** Bắt đầu đọc. opts: {vung, tocDo (0.5…2), sacThai, voice, onLine(i), onEnd(), fromLine} */
   function speak(lines, opts = {}) {
     stop(true);
     const base = VUNG[opts.vung] || VUNG.bac;
-    const o = { ...opts, rate: base.rate * (TOC_DO[opts.tocDo] || 1), pitch: base.pitch, pause: base.pause };
+    const k = tocDo(opts.tocDo);
+    const o = { ...opts, rate: base.rate * k, pitch: Math.max(0.5, Math.min(2, base.pitch * (SAC_THAI[opts.sacThai] || 1))), pause: base.pause / Math.max(0.6, Math.min(k, 1.6)) };
     const segs = segments(lines);
     const start = Math.max(0, segs.findIndex((s) => s.line >= (opts.fromLine || 0)));
     state = { segs, idx: start, opts: o, paused: false, token: Math.random() };
@@ -118,5 +137,5 @@
   const status = () => (!state ? 'idle' : state.paused ? 'paused' : 'speaking');
 
   global.addEventListener('pagehide', () => stop(true));
-  global.DocKhan = { supported, voices, defaultVoice, speak, pause, resume, stop, status, native: !!NATIVE };
+  global.DocKhan = { TOC: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], SAC_THAI: Object.keys(SAC_THAI), supported, voices, defaultVoice, speak, pause, resume, stop, status, native: !!NATIVE };
 })(window);
