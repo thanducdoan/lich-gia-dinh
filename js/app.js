@@ -422,12 +422,15 @@
 
   // ===== Tuổi hợp & vận hạn =====
   function viewTuoi(p) {
-    const tab = p.t === 'han' ? 'han' : 'hop';
+    const TABS = [['hop', '💞 Tuổi hợp'], ['duyen', '💗 Tình duyên'], ['han', '⭐ Vận hạn năm'], ['thang', '📆 Vận hạn từng tháng'], ['tuvi', '🔮 Lá số tử vi']];
+    const tab = TABS.some(([k]) => k === p.t) ? p.t : 'hop';
     const curYear = L.solar2lunar(...todayArr()).year;
-    view.innerHTML = `<div class="row no-print" style="margin-bottom:12px">
-        <a class="btn ${tab === 'hop' ? '' : 'plain'}" href="#/tuoi">Xem tuổi hợp</a>
-        <a class="btn ${tab === 'han' ? '' : 'plain'}" href="#/tuoi?t=han">Vận hạn trong năm</a></div><div id="tv"></div>`;
+    view.innerHTML = `<div class="row no-print subtabs" style="margin-bottom:12px">
+        ${TABS.map(([k, t]) => `<a class="btn sm ${tab === k ? '' : 'plain'}" href="#/tuoi${k === 'hop' ? '' : '?t=' + k}">${t}</a>`).join('')}</div><div id="tv"></div>`;
     const tv = $('#tv');
+    if (tab === 'tuvi') return viewTuVi(p, tv);
+    if (tab === 'thang') return viewHanThang(p, tv, curYear);
+    if (tab === 'duyen') return viewDuyen(p, tv, curYear);
     if (tab === 'hop') {
       const mode = p.mode === 'lamAn' ? 'lamAn' : 'cuoi';
       tv.innerHTML = `<section class="card no-print"><h2>Xem hai tuổi có hợp nhau không</h2>
@@ -495,6 +498,115 @@
           <p class="small muted">Theo quan niệm dân gian, chỉ mang tính tham khảo.</p></section>`;
       }
     }
+  }
+
+  // ===== Lá số tử vi, vận hạn tháng, tình duyên =====
+  const GIO_OPTS = (sel) => L.CHI.map((c, i) => `<option value="${i}" ${String(sel) === String(i) ? 'selected' : ''}>Giờ ${c} (${L.GIO_RANGE[i]})</option>`).join('');
+  /** Ô nhập ngày giờ sinh dùng chung; nhớ lại vào Cài đặt */
+  function birthForm(p, t, extra = '', canKhongRo = false) {
+    const ns = p.ns || S.ngaySinh || '', gs = p.gs ?? S.gioSinh ?? '', male = p.g ? p.g === '1' : S.nam;
+    return `<form id="f" class="fields">
+      ${extra}
+      <label class="f">Ngày sinh (dương lịch)<input name="ns" type="date" required value="${esc(ns)}"></label>
+      <label class="f">Giờ sinh<select name="gs">${canKhongRo ? `<option value="" ${gs === '' ? 'selected' : ''}>Không rõ giờ</option>` : ''}${GIO_OPTS(gs === '' && !canKhongRo ? 0 : gs)}</select></label>
+      <label class="f">Giới tính<select name="g"><option value="1" ${male ? 'selected' : ''}>Nam</option><option value="0" ${!male ? 'selected' : ''}>Nữ</option></select></label>
+      <input type="hidden" name="t" value="${t}">
+      <div class="f" style="justify-content:flex-end"><button class="btn">Xem</button></div>
+    </form>`;
+  }
+  function bindBirth() {
+    $('#f').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      S.ngaySinh = fd.get('ns'); S.gioSinh = fd.get('gs'); S.nam = fd.get('g') === '1';
+      const a = parseIso(S.ngaySinh); if (a) S.namSinh = String(L.solar2lunar(...a).year);
+      saveS();
+      location.hash = '#/tuoi?' + new URLSearchParams(fd);
+    });
+  }
+  const TV_GRID = { 5: [1, 1], 6: [1, 2], 7: [1, 3], 8: [1, 4], 4: [2, 1], 9: [2, 4], 3: [3, 1], 10: [3, 4], 2: [4, 1], 1: [4, 2], 0: [4, 3], 11: [4, 4] };
+  function viewTuVi(p, tv) {
+    tv.innerHTML = `<section class="card no-print"><h2>Lá số tử vi</h2>
+      ${birthForm(p, 'tuvi', `<label class="f">Họ tên (không bắt buộc)<input name="ten" value="${esc(p.ten || S.ten || '')}"></label>`)}
+      <p class="small muted">Lá số an theo Tử vi Đẩu số: 12 cung, 14 chính tinh, các phụ tinh chính, Tứ hóa và đại vận. Lời giải mang tính tham khảo.</p></section><div id="out"></div>`;
+    bindBirth();
+    const a = parseIso(p.ns); if (!a || p.gs === undefined || p.gs === '') return;
+    const male = p.g !== '0';
+    const ls = TuVi.laSo({ d: a[0], m: a[1], y: a[2], gio: +p.gs, nam: male });
+    const star = (s) => { const t = TuVi.SAO[s] ? TuVi.SAO[s][0] : 0; return `<span class="st ${t > 0 ? 'g' : t < 0 ? 'b' : ''}">${s}</span>`; };
+    const cell = (c) => { const [r, col] = TV_GRID[c.pos]; return `<div class="tv-c ${c.pos === ls.menh ? 'menh' : ''}" style="grid-row:${r};grid-column:${col}">
+      <div class="tv-h"><b>${c.cung}${c.than ? ' · Thân' : ''}</b><small>${c.can} ${c.chi}</small></div>
+      <div class="tv-chinh">${c.chinh.length ? c.chinh.map(star).join('') : '<span class="muted small">Vô chính diệu</span>'}</div>
+      <div class="tv-phu">${c.phu.map(star).join('')}</div><small class="tv-dv">${c.daiVan}</small></div>`; };
+    const lu = ls.lunar;
+    $('#out').innerHTML = `<section class="card"><div class="tv-grid">
+        ${ls.cells.map(cell).join('')}
+        <div class="tv-center"><h3>${esc(p.ten || 'Lá số tử vi')}</h3>
+          <div>Dương lịch: ${a[0]}/${a[1]}/${a[2]} · giờ ${ls.gio}</div>
+          <div>Âm lịch: ${lu.day}/${lu.month}${lu.leap ? ' nhuận' : ''} năm ${ls.canChiNam}</div>
+          <div>${ls.amDuong} · ${ls.thuan ? 'đại vận đi thuận' : 'đại vận đi nghịch'}</div>
+          <div>Bản mệnh: <b>${ls.napAmNam}</b></div>
+          <div>Cục: <b>${ls.cuc}</b> · Mệnh chủ: ${ls.menhChu}</div>
+          <div class="small muted">Số góc dưới mỗi cung là tuổi bắt đầu đại vận 10 năm.</div></div>
+      </div>
+      <p class="small muted"><span class="st g">sao tốt</span> <span class="st b">sao xấu</span> · Cung viền đậm là cung Mệnh.</p></section>
+      <section class="card"><h2>Giải từng cung</h2>
+      ${TuVi.CUNG.map((ten) => { const c = ls.cells.find((x) => x.cung === ten), g = TuVi.giaiCung(c, ls); return `<details class="tv-giai" ${ten === 'Mệnh' ? 'open' : ''}>
+        <summary><b>Cung ${ten}</b> (${c.can} ${c.chi})${c.than ? ' – có Thân cư' : ''} <span class="muted small">– ${g.y}</span></summary>
+        <p>${g.tong}</p><ul>${g.lines.map((x) => `<li>${star(x.s)} ${esc(x.y)}</li>`).join('')}</ul></details>`; }).join('')}
+      <p class="small muted">Tử vi là môn học thuật cổ, kết quả chỉ để tham khảo. Đức năng thắng số: sống tốt, chăm chỉ là quan trọng nhất.</p></section>`;
+  }
+  function viewHanThang(p, tv, curYear) {
+    const nam = +p.y || curYear;
+    tv.innerHTML = `<section class="card no-print"><h2>Vận hạn từng tháng</h2>
+      ${birthForm(p, 'thang', `<label class="f">Xem cho năm (âm lịch)<input name="y" type="number" value="${nam}"></label>`, true)}
+      <p class="small muted">Xét quan hệ của từng tháng với tuổi, với bản mệnh ngày sinh và giờ sinh.</p></section><div id="out"></div>`;
+    bindBirth();
+    const a = parseIso(p.ns); if (!a) return;
+    const r = TuVi.vanHanThang({ d: a[0], m: a[1], y: a[2], gio: p.gs }, nam);
+    const tag = { tot: ['good', 'Thuận lợi'], binh: ['gold', 'Bình thường'], xau: ['bad', 'Cần cẩn trọng'] };
+    $('#out').innerHTML = `<section class="card"><h2>Tuổi ${r.tuoi} · ngày sinh ${r.canChiNgay} (bản mệnh ${r.nhatChu}) · năm ${L.canChiYear(nam)}</h2>
+      <div class="thang-grid">${r.thang.map((t) => `<div class="thang-c ${t.muc}">
+        <div class="row"><b>Tháng ${t.thang} (${t.canChi})</b><span class="spacer"></span><span class="pill ${tag[t.muc][0]}">${tag[t.muc][1]}</span></div>
+        ${t.batDau ? `<small class="muted">Bắt đầu ${t.batDau[0]}/${t.batDau[1]}/${t.batDau[2]}</small>` : ''}
+        <ul>${t.tot.map((x) => `<li class="ok">${esc(x)}</li>`).join('')}${t.xau.map((x) => `<li class="no">${esc(x)}</li>`).join('')}${!t.tot.length && !t.xau.length ? '<li>Tháng bình ổn, không có xung hợp đặc biệt.</li>' : ''}</ul>
+        ${t.giai.length ? `<p class="small"><b>Gợi ý:</b> ${t.giai.join(' ')}</p>` : ''}</div>`).join('')}</div>
+      <p class="small muted">Theo quan niệm dân gian, chỉ mang tính tham khảo. Muốn giải hạn nhẹ nhàng: giữ tâm an, làm việc thiện, thắp hương gia tiên ngày rằm, mùng một.</p>
+      <a class="btn plain" href="#/vankhan?bai=ram">Văn khấn rằm, mùng một</a></section>`;
+  }
+  function viewDuyen(p, tv, curYear) {
+    const a = +p.a || +S.namSinh || '', b = +p.b || '';
+    tv.innerHTML = `<section class="card no-print"><h2>Xem tình duyên</h2>
+      <form id="f" class="fields">
+        <label class="f">Năm sinh của bạn (âm lịch)<input name="a" type="number" required value="${a}"></label>
+        <label class="f">Giới tính<select name="ga"><option value="1" ${p.ga !== '0' && (p.ga || S.nam) ? 'selected' : ''}>Nam</option><option value="0" ${p.ga === '0' || (!p.ga && !S.nam) ? 'selected' : ''}>Nữ</option></select></label>
+        <label class="f">Năm sinh người ấy (nếu có)<input name="b" type="number" value="${b}"></label>
+        <input type="hidden" name="t" value="duyen">
+        <div class="f" style="justify-content:flex-end"><button class="btn">Xem</button></div>
+      </form></section><div id="out"></div>`;
+    $('#f').addEventListener('submit', (e) => { e.preventDefault(); location.hash = '#/tuoi?' + new URLSearchParams(new FormData(e.target)); });
+    if (!(a > 1900 && a < 2100)) return;
+    const male = p.ga ? p.ga !== '0' : S.nam;
+    const d = TuVi.tinhDuyen({ year: a, male }, curYear);
+    let hop = '';
+    if (b > 1900 && b < 2100) {
+      const r = L.tuoiHop({ year: a, male }, { year: b, male: !male }, 'cuoi');
+      const d2 = TuVi.tinhDuyen({ year: b, male: !male }, curYear);
+      const msg = r.score >= 7.5 ? 'Hai người rất hợp nhau, dễ thấu hiểu và cùng chí hướng.' : r.score >= 5 ? 'Khá hợp. Những điểm khác biệt có thể bù trừ nếu biết lắng nghe, nhường nhịn.' : 'Có nhiều điểm khác nhau. Tình cảm bền hay không nằm ở sự chân thành và bao dung của cả hai.';
+      hop = `<h3>Hai người: ${L.canChiYear(a)} và ${L.canChiYear(b)} – ${r.score}/10</h3><p>${msg}</p>
+        <ul class="list verdict">${r.items.map((i) => `<li><span class="${i.s === 2 ? 'ok' : i.s === 0 ? 'no' : ''}">${i.s === 2 ? '✓' : i.s === 0 ? '✗' : '•'}</span> ${esc(i.t)}</li>`).join('')}</ul>
+        <p><b>Người ấy (mệnh ${d2.hanh}):</b> ${d2.tinhCach}</p>
+        ${(() => { const chung = d.nams.filter((x) => d2.nams.some((y) => y.y === x.y)); return chung.length ? `<p><b>Năm thuận cho cả hai:</b> ${chung.map((x) => `${x.y} (${x.canChi})`).join(', ')}.</p>` : ''; })()}`;
+    }
+    $('#out').innerHTML = `<section class="card"><h2>Tuổi ${L.canChiYear(a)} – mệnh ${d.hanh}</h2>
+      <p>${d.tinhCach}</p>
+      <dl class="kv"><dt>Đào Hoa</dt><dd>cung ${d.daoHoa} – năm/tháng ${d.daoHoa} dễ có người để ý</dd>
+        <dt>Hồng Loan</dt><dd>cung ${d.hongLoan} – năm ${d.hongLoan} dễ có chuyện cưới hỏi</dd>
+        <dt>Thiên Hỷ</dt><dd>cung ${d.thienHy} – năm ${d.thienHy} có tin vui</dd></dl>
+      <h3>Những năm thuận duyên sắp tới</h3>
+      <ul>${d.nams.map((x) => `<li><b>${x.y} (${x.canChi})</b>: ${x.why.join('; ')}</li>`).join('') || '<li>Không có năm nổi bật trong 8 năm tới; duyên đến khi lòng sẵn sàng.</li>'}</ul>
+      ${hop}
+      <p class="small muted">Theo quan niệm dân gian, chỉ mang tính tham khảo. Muốn xem hai tuổi có nên cưới, dùng mục <a href="#/tuoi">Tuổi hợp</a>; chọn ngày cưới ở mục <a href="#/ngaytot?viec=cuoi">Ngày tốt</a>.</p></section>`;
   }
 
   // ===== Sổ giỗ =====

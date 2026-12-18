@@ -149,6 +149,31 @@ body.widget-mode .app { min-height: 0; }
 .wg-sep { width: 2px; align-self: stretch; margin: 10px 0; background: var(--line); }
 .mini-nho .mini-day { font-size: 3.4em; }
 
+/* Lá số tử vi */
+.subtabs { gap: 6px; }
+.tv-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(120px, auto)); gap: 3px; font-size: .78em; background: var(--line); border: 2px solid var(--red); border-radius: 10px; overflow: hidden; }
+.tv-c { background: var(--card); padding: 5px 6px 16px; position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tv-c.menh { box-shadow: inset 0 0 0 3px var(--red); }
+.tv-h { display: flex; justify-content: space-between; gap: 4px; color: var(--red); border-bottom: 1px dashed var(--line); padding-bottom: 2px; }
+.tv-h small { color: var(--muted); white-space: nowrap; }
+.tv-chinh .st { font-weight: 800; font-size: 1.05em; }
+.tv-chinh, .tv-phu { display: flex; flex-wrap: wrap; gap: 0 6px; line-height: 1.35; }
+.tv-phu { font-size: .9em; }
+.tv-dv { position: absolute; right: 6px; bottom: 2px; color: var(--muted); }
+.tv-center { grid-row: 2 / 4; grid-column: 2 / 4; background: var(--paper); padding: 10px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 2px; font-size: 1.1em; }
+.tv-center h3 { margin: 0 0 4px; color: var(--red); }
+.st { white-space: nowrap; }
+.st.g { color: var(--green); }
+.st.b { color: var(--sun); }
+.tv-giai { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.tv-giai summary { cursor: pointer; min-height: 32px; }
+.thang-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.thang-c { border: 1px solid var(--line); border-left: 5px solid var(--gold); border-radius: 12px; padding: 10px 12px; }
+.thang-c.tot { border-left-color: var(--green); }
+.thang-c.xau { border-left-color: var(--sun); }
+.thang-c ul { margin: 6px 0; padding-left: 18px; font-size: .9em; }
+@media (max-width: 600px) { .tv-grid { font-size: .62em; grid-template-rows: repeat(4, minmax(105px, auto)); } .tv-center { font-size: 1.15em; padding: 6px; } }
+
 /* Lịch tháng */
 .month-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .month-head h2 { margin: 0; flex: 1; text-align: center; font-size: 1.2em; }

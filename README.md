@@ -1,6 +1,6 @@
 # Lịch Gia Đình
 
-Lịch vạn niên cho cả nhà: tờ lịch hôm nay có đồng hồ chạy theo giờ thật (giờ hoàng đạo, giờ xuất hành Lý Thuần Phong, hướng Hỷ thần – Tài thần, việc nên làm và nên tránh), Lịch tháng, Lịch tháng, Ngày tốt, Tuổi hợp & Vận hạn, Sổ giỗ, 41 bài văn khấn có nghe đọc (tốc độ 0,5×–2×, chọn giọng và sắc thái: trầm ấm, ấm áp, bình thường, trong sáng, cao thanh), xuất Excel.
+Lịch vạn niên cho cả nhà: tờ lịch hôm nay có đồng hồ chạy theo giờ thật (giờ hoàng đạo, giờ xuất hành Lý Thuần Phong, hướng Hỷ thần – Tài thần, việc nên làm và nên tránh), Lịch tháng, Lịch tháng, Ngày tốt (cưới hỏi, nhà mới, khai trương…), Tuổi hợp vợ chồng – làm ăn, Xem tình duyên, Vận hạn năm và từng tháng theo ngày giờ sinh (kèm cách giải hạn), Lá số tử vi 12 cung có giải từng sao, Sổ giỗ, 41 bài văn khấn có nghe đọc (tốc độ 0,5×–2×, chọn giọng và sắc thái: trầm ấm, ấm áp, bình thường, trong sáng, cao thanh), xuất Excel.
 Miễn phí, không cần đăng ký, dữ liệu chỉ lưu trên máy của bạn.
 
 **Dùng ngay:** https://thanducdoan.github.io/lich-gia-dinh/
