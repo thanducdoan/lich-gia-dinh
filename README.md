@@ -11,8 +11,9 @@ Miễn phí, không cần đăng ký, dữ liệu chỉ lưu trên máy của b�
 - iPhone: mở trang web bằng Safari → nút Chia sẻ → Thêm vào MH chính.
 
 **Ghim lịch ra màn hình:**
-- Android: chạm giữ màn hình chính → Tiện ích → kéo **Lịch Gia Đình** ra. Lịch tự đổi ngày lúc 0 giờ.
-- Windows: mở app → thẻ Hôm nay → **Mở lịch để bàn**. Chuột phải vào tờ lịch để bật *Luôn nằm trên cùng* hoặc *Tự mở khi bật máy*.
+- Android: chạm giữ màn hình chính → Tiện ích → **Lịch Gia Đình**, chọn một trong 4 kiểu: Lịch tuần, Tờ lịch, Đồng hồ lịch, Lịch nhỏ. Đồng hồ chạy theo giờ máy, lịch tự đổi ngày lúc 0 giờ.
+- Windows: mở app → thẻ Hôm nay → **Mở lịch để bàn**. Chuột phải vào lịch để đổi *Kiểu hiển thị* (Lịch tuần, Tờ lịch, Đồng hồ), *Màu nền*, bật *Luôn nằm trên cùng* hoặc *Tự mở khi bật máy*.
+- Có 7 màu: Đỏ son, Xanh ngọc, Xanh lam, Tím, Hồng đào, Vàng kim, Nền tối (Cài đặt → Màu giao diện / Màu nền tiện ích).
 
 Kết quả ngày tốt, tuổi hợp, vận hạn theo quan niệm dân gian, chỉ mang tính tham khảo.
 

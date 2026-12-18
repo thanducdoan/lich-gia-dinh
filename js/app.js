@@ -18,7 +18,8 @@
   // Địa chỉ web chính thức và nơi tải app
   const SITE_URL = 'https://thanducdoan.github.io/lich-gia-dinh/';
   const DL = 'https://github.com/thanducdoan/lich-gia-dinh/releases/latest/download/';
-  const DEF = { font: '1', contrast: false, ten: '', ho: '', namSinh: '', nam: true, diaChi: '', vung: 'bac', nhacTruoc: 3 };
+  const THEMES = { do: ['Đỏ son', '#9b1c1c', '#c2410c'], xanh: ['Xanh ngọc', '#0f766e', '#0891b2'], lam: ['Xanh lam', '#1d4ed8', '#4f46e5'], tim: ['Tím', '#6d28d9', '#c026d3'], hong: ['Hồng đào', '#be185d', '#e11d48'], vang: ['Vàng kim', '#a16207', '#c2410c'], toi: ['Nền tối', '#1e2129', '#e0524f'] };
+  const DEF = { font: '1', contrast: false, theme: 'do', wTheme: 'do', ten: '', ho: '', namSinh: '', nam: true, diaChi: '', vung: 'bac', nhacTruoc: 3 };
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
   let S = Object.assign({}, DEF, load('lgd.settings', {}));
   let G = load('lgd.gio', []);
@@ -27,6 +28,9 @@
   function applySettings() {
     document.documentElement.dataset.font = S.font;
     document.documentElement.dataset.contrast = S.contrast ? '1' : '0';
+    document.documentElement.dataset.theme = S.theme || 'do';
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = (THEMES[S.theme] || THEMES.do)[1];
+    const AB = window.AndroidBridge; if (AB && AB.setWidgetTheme) try { AB.setWidgetTheme(S.wTheme || 'do'); } catch { /* bản cũ */ }
   }
   applySettings();
 
@@ -56,7 +60,8 @@
     const [tab, qs] = h.split('?');
     const p = Object.fromEntries(new URLSearchParams(qs || ''));
     document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
-    clearInterval(clockTimer); keyNav = null; document.body.classList.remove('widget-mode');
+    clearInterval(clockTimer); keyNav = null;
+    if (document.body.classList.contains('widget-mode')) { document.body.classList.remove('widget-mode'); applySettings(); }
     (VIEWS[tab] || VIEWS.homnay)(p);
     view.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -89,31 +94,77 @@
     };
     clearInterval(clockTimer); tick(); clockTimer = setInterval(tick, 1000);
   }
+  /** Đếm ngược các ngày sắp tới: mùng 1, rằm, Tết, ngày lễ, ngày giỗ */
+  function upcomingCard() {
+    const t = todayArr(), jd0 = L.jdFromDate(...t), found = {};
+    const add = (k, label, d, jd) => { if (!found[k]) found[k] = { label, d, n: jd - jd0 }; };
+    for (let i = 1; i <= 400 && Object.keys(found).length < 6; i++) {
+      const d = L.jdToDate(jd0 + i), l = L.solar2lunar(...d);
+      if (!l.leap && l.day === 1 && l.month === 1) add('tet', 'Tết Nguyên đán', d, jd0 + i);
+      else if (l.day === 1) add('m1', 'Mùng 1', d, jd0 + i);
+      if (l.day === 15) add('ram', l.month === 1 && !l.leap ? 'Rằm tháng Giêng' : 'Ngày rằm', d, jd0 + i);
+      const hs = L.holidays(L.dayInfo(...d)).filter((h) => !/Tết Nguyên đán|Rằm tháng Giêng|Mùng [23] Tết/.test(h));
+      if (hs.length) add('le', hs[0], d, jd0 + i);
+      const g = gioOnDate(...d)[0]; if (g) add('gio', `Giỗ ${g.quanHe} ${g.ten}`.trim(), d, jd0 + i);
+    }
+    const items = ['m1', 'ram', 'le', 'gio', 'tet'].filter((k) => found[k]).map((k) => found[k]);
+    return `<section class="card no-print"><h2>⏳ Sắp tới</h2><div class="upcoming">${items.map((x) =>
+      `<a href="#/homnay?d=${iso(...x.d)}"><small>${esc(x.label)}</small><b>${x.n === 1 ? 'Ngày mai' : `Còn ${x.n} ngày`}</b><small>${THU[new Date(x.d[2], x.d[1] - 1, x.d[0]).getDay()]}, ${x.d[0]}/${x.d[1]}/${x.d[2]}</small></a>`).join('')}</div></section>`;
+  }
   /** Hướng dẫn ghim lịch ra màn hình theo từng loại máy */
   function pinCard() {
     const andr = !!window.AndroidBridge, win = location.port === '47815';
     const steps = andr
-      ? '<li>Ra màn hình chính, chạm giữ chỗ trống → <b>Tiện ích (Widgets)</b>.</li><li>Tìm <b>Lịch Gia Đình</b>, kéo tờ lịch ra màn hình. Lịch tự đổi ngày lúc 0 giờ, đồng hồ chạy theo giờ máy.</li>'
+      ? '<li>Ra màn hình chính, chạm giữ chỗ trống → <b>Tiện ích (Widgets)</b> → <b>Lịch Gia Đình</b>.</li><li>Chọn kiểu: <b>Lịch tuần</b>, <b>Tờ lịch</b>, <b>Đồng hồ lịch</b> hoặc <b>Lịch nhỏ</b> rồi kéo ra màn hình. Đồng hồ chạy theo giờ máy, lịch tự đổi ngày lúc 0 giờ. Màu nền chọn trong Cài đặt.</li>'
       : win
         ? '<li>Bấm <b>Mở lịch để bàn</b>: một tờ lịch nhỏ hiện ở góc màn hình, luôn chạy giờ thật, tự sang ngày mới.</li><li>Chuột phải vào tờ lịch để chọn <b>Luôn nằm trên cùng</b> hoặc <b>Tự mở khi bật máy</b>.</li>'
         : '<li><b>Máy tính</b>: cài app Windows (nút ở dưới) rồi bật "Lịch để bàn"; hoặc bấm <b>Mở lịch mini</b> và ghim cửa sổ.</li><li><b>Android</b>: cài app Android, chạm giữ màn hình chính → Tiện ích → kéo <b>Lịch Gia Đình</b> ra.</li><li><b>iPhone</b>: Safari → Chia sẻ → <b>Thêm vào MH chính</b> (iPhone chưa cho web đặt tiện ích).</li>';
     return `<section class="card no-print"><h2>📌 Ghim lịch ra màn hình</h2><ol>${steps}</ol>
-      <div class="row">${win ? '<a class="btn" href="/__widget">Mở lịch để bàn</a>' : ''}<a class="btn ${win ? 'plain' : ''}" href="#/widget" target="_blank" rel="noopener">Mở lịch mini</a></div></section>`;
+      <p class="small muted">Mở lịch mini theo kiểu (màu nền chọn trong Cài đặt):</p>
+      <div class="row">${win ? '<a class="btn" href="/__widget">Mở lịch để bàn</a>' : ''}${Object.entries(KIEU).map(([k, ten]) => `<a class="btn sm plain" href="#/widget?kieu=${k}" target="_blank" rel="noopener">${ten}</a>`).join('')}</div></section>`;
   }
   /** Lịch mini (dùng cho cửa sổ nhỏ / ghim màn hình) */
-  function viewWidget() {
+  const EMOJI = ['🐭', '🐮', '🐯', '🐱', '🐲', '🐍', '🐴', '🐐', '🐵', '🐔', '🐶', '🐷'];
+  const KIEU = { tuan: 'Lịch tuần', to: 'Tờ lịch', dongho: 'Đồng hồ', nho: 'Lịch nhỏ' };
+  /** Lịch mini để ghim màn hình: #/widget?kieu=tuan|to|dongho|nho&mau=do|xanh|… */
+  function viewWidget(p) {
+    const kieu = KIEU[p.kieu] ? p.kieu : 'tuan';
     document.body.classList.add('widget-mode');
-    const t = todayArr(), info = L.vanNien(...t);
-    view.innerHTML = `<div class="mini" title="Lịch Gia Đình – bấm để mở lịch đầy đủ">
-      <div class="mini-head"><span>Th ${t[1]}/${t[2]}</span><span id="clock"></span></div>
-      <div class="mini-day ${info.solar.weekday === 0 ? 'sun' : ''}">${t[0]}</div>
-      <div class="mini-wd">${THU[info.solar.weekday]}</div>
-      <div class="mini-am"><b>${info.lunar.day}/${info.lunar.month}${info.lunar.leap ? 'n' : ''}</b> âm lịch · ${info.canChiDay}</div>
-      <div class="mini-gio" id="now-line"></div>
-      <div class="mini-foot">${info.hoangDao ? '✓ Hoàng đạo' : 'Hắc đạo'} · ${info.truc}${L.holidays(info).length ? ' · ' + esc(L.holidays(info)[0]) : ''}</div>
-    </div>`;
-    $('.mini').onclick = () => { location.hash = '#/homnay'; };
+    document.documentElement.dataset.theme = THEMES[p.mau] ? p.mau : (S.wTheme || 'do');
+    const t = todayArr(), info = L.vanNien(...t), lu = info.lunar, wd = info.solar.weekday;
+    const amTxt = `${lu.day}/${lu.month}${lu.leap ? ' nhuận' : ''}`;
+    let html;
+    if (kieu === 'tuan') {
+      const mon = (wd + 6) % 7, start = addDays(t, -mon);
+      const days = [...Array(7)].map((_, i) => { const d = addDays(start, i), l = L.solar2lunar(...d); return { d, l, today: i === mon, sun: i === 6 }; });
+      html = `<div class="wg wg-tuan">
+        <div class="wg-top"><div class="wg-logo">${t[0]}</div>
+          <div class="wg-l"><b class="acc">${THU[wd]}</b><div>${t[0]} tháng ${t[1]}, ${t[2]}</div><div>${amTxt}/${lu.year} (ÂL)</div></div>
+          <div class="wg-r"><b class="acc">Ngày ${info.canChiDay}</b><div>Tháng ${info.canChiMonth}</div><div>Năm ${info.canChiYear}</div></div></div>
+        <div class="wg-strip">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((x, i) => `<span class="${i === 6 ? 'acc' : ''}">${x}</span>`).join('')}</div>
+        <div class="wg-week">${days.map((x) => `<div class="${x.today ? 'on' : ''} ${x.sun ? 'sun' : ''}"><b>${x.d[0]}</b><small class="${x.l.day === 1 || x.l.day === 15 ? 'acc' : ''}">${x.l.day === 1 ? `1/${x.l.month}` : x.l.day}</small></div>`).join('')}</div>
+        <div class="wg-gioh"><b>Giờ hoàng đạo</b><span id="clock"></span></div>
+        <div class="wg-gio">${info.gio.filter((h) => h.good).map((h) => `<div data-h="${h.idx}" class="hour"><i>${EMOJI[h.idx]}</i><b>${h.chi}</b><small>${h.range.replace(/h–/, '-')}</small></div>`).join('')}</div>
+      </div>`;
+    } else if (kieu === 'dongho') {
+      html = `<div class="wg wg-dongho"><div class="wg-time"><span id="clock-hm"></span><small id="clock-s"></small></div>
+        <div class="wg-sep"></div><div><b class="acc">${THU[wd]}</b><div>${t[0]} tháng ${t[1]}, ${t[2]}</div><div class="muted">${amTxt} ÂL · ${info.canChiDay}</div></div><span id="clock" hidden></span></div>`;
+    } else {
+      const big = kieu === 'to';
+      html = `<div class="mini ${big ? '' : 'mini-nho'}">
+        <div class="mini-head"><span>${big ? `THÁNG ${t[1]} · ${t[2]}` : `Th ${t[1]}`}</span><span id="clock"></span></div>
+        <div class="mini-day ${wd === 0 ? 'sun' : ''}">${t[0]}</div>
+        <div class="mini-wd">${THU[wd]}</div>
+        <div class="mini-am"><b>${amTxt}</b> âm lịch${big ? ` · ${info.canChiDay}` : ''}</div>
+        ${big ? `<div class="mini-gio" id="now-line"></div><div class="mini-foot">${info.hoangDao ? '✓ Hoàng đạo' : 'Hắc đạo'} · ${info.truc}${L.holidays(info).length ? ' · ' + esc(L.holidays(info)[0]) : ''}</div>` : ''}
+      </div>`;
+    }
+    view.innerHTML = html;
+    view.firstElementChild.title = 'Lịch Gia Đình – bấm để mở lịch đầy đủ';
+    view.firstElementChild.onclick = () => { location.hash = '#/homnay'; };
     startClock({ ...info, gioXuatHanh: null });
+    const hm = $('#clock-hm'), ss = $('#clock-s');
+    if (hm) { const f = () => { if (!$('#clock-hm')) return clearInterval(tk); const n = new Date(); hm.textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`; ss.textContent = pad(n.getSeconds()); }; const tk = setInterval(f, 1000); f(); }
   }
   function viewHomNay(p) {
     const [d, m, y] = parseIso(p.d) || todayArr();
@@ -177,6 +228,7 @@
         <div class="hours">${info.gioXuatHanh.map((h, i) => `<div class="hour ${h.g ? 'good' : ''} ${isToday && i === hourIdx ? 'now' : ''}" data-h="${i}" title="${esc(h.d)}">
           <b>${h.n}</b><small>Giờ ${h.chi} · ${h.range}</small><div class="small">${esc(h.d)}</div></div>`).join('')}</div>
       </section>
+      ${isToday ? upcomingCard() : ''}
       ${pinCard()}
       ${(window.AndroidBridge || location.port === '47815') ? '' : `<section class="card no-print">
         <h2>📲 Cài app lên máy</h2>
@@ -757,11 +809,17 @@
   }
 
   // ===== Cài đặt =====
+  const swatches = (name) => Object.entries(THEMES).map(([k, [ten, a, b]]) =>
+    `<label><input type="radio" name="${name}" value="${k}"><span><i style="background:linear-gradient(135deg,${a},${b})"></i>${ten}</span></label>`).join('');
   function openSettings() {
     openDlg(`<h2 style="margin-top:0">Cài đặt</h2>
       <form id="sf" class="fields" style="grid-template-columns:1fr 1fr">
         <label class="f">Cỡ chữ<select name="font"><option value="1">Vừa</option><option value="2">Lớn</option><option value="3">Rất lớn</option></select></label>
         <label class="check" style="align-self:end"><input type="checkbox" name="contrast"> Tương phản cao</label>
+        <fieldset class="f" style="grid-column:1/-1;border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:6px">Màu giao diện</legend>
+          <div class="swatches">${swatches('theme')}</div></fieldset>
+        <fieldset class="f" style="grid-column:1/-1;border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:6px">Màu nền tiện ích ghim màn hình</legend>
+          <div class="swatches">${swatches('wTheme')}</div><span>Áp dụng cho tiện ích Android và lịch mini. Lịch để bàn Windows: chuột phải → Màu nền.</span></fieldset>
         <label class="f" style="grid-column:1/-1">Tên người khấn<input name="ten" placeholder="Dùng điền sẵn vào văn khấn"></label>
         <label class="f">Họ của dòng họ<input name="ho" placeholder="vd. Nguyễn"></label>
         <label class="f">Năm sinh (âm lịch)<input name="namSinh" type="number"></label>
@@ -775,11 +833,13 @@
       const f = $('#sf', el);
       f.font.value = S.font; f.contrast.checked = !!S.contrast; f.ten.value = S.ten; f.ho.value = S.ho; f.namSinh.value = S.namSinh;
       f.nam.value = S.nam ? '1' : '0'; f.vung.value = S.vung; f.diaChi.value = S.diaChi; f.webUrl.value = S.webUrl || '';
+      f.theme.value = S.theme || 'do'; f.wTheme.value = S.wTheme || 'do';
       f.font.onchange = () => { document.documentElement.dataset.font = f.font.value; };
+      f.querySelectorAll('[name=theme]').forEach((r) => (r.onchange = () => { document.documentElement.dataset.theme = f.theme.value; }));
       f.contrast.onchange = () => { document.documentElement.dataset.contrast = f.contrast.checked ? '1' : '0'; };
       f.addEventListener('submit', (e) => {
         e.preventDefault();
-        Object.assign(S, { font: f.font.value, contrast: f.contrast.checked, ten: f.ten.value.trim(), ho: f.ho.value.trim(), namSinh: f.namSinh.value, nam: f.nam.value === '1', vung: f.vung.value, diaChi: f.diaChi.value.trim(), webUrl: /^https:\/\//.test(f.webUrl.value.trim()) ? f.webUrl.value.trim().replace(/[?#].*$/, '') : '' });
+        Object.assign(S, { font: f.font.value, contrast: f.contrast.checked, theme: f.theme.value, wTheme: f.wTheme.value, ten: f.ten.value.trim(), ho: f.ho.value.trim(), namSinh: f.namSinh.value, nam: f.nam.value === '1', vung: f.vung.value, diaChi: f.diaChi.value.trim(), webUrl: /^https:\/\//.test(f.webUrl.value.trim()) ? f.webUrl.value.trim().replace(/[?#].*$/, '') : '' });
         saveS(); dlg.close(); route(); toast('Đã lưu cài đặt');
       });
     });
